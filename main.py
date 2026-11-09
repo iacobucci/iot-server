@@ -228,8 +228,27 @@ def action_set_brightness(brightness_float: float):
 	notify_serial_status()
 
 
+def action_system_reboot():
+	print("[System] Reboot requested via 'sudo systemctl reboot'...", flush=True)
+	broadcast_to_virtual_monitor("[SYSTEM] Rebooting Rock 3C via sudo systemctl reboot...\r\n")
+
+	def _delayed_reboot():
+		time.sleep(1.0)
+		import subprocess
+		try:
+			subprocess.run(["sudo", "systemctl", "reboot"], check=False)
+		except Exception as e:
+			print(f"[System] Reboot execution error: {e}", flush=True)
+
+	Thread(target=_delayed_reboot, daemon=True, name="System-Reboot").start()
+
+
 def action_restart_service(target: Optional[str] = None):
 	target = (target or SERVICE_RESTART_TARGET).lower()
+	if target in ("system", "reboot", "rock"):
+		action_system_reboot()
+		return
+
 	print(f"[Service] Restart triggered for target '{target}'...", flush=True)
 	broadcast_to_virtual_monitor(f"[SERVICE] Restarting service ({target})...\r\n")
 
@@ -306,7 +325,10 @@ def process_serial_command(cmd: str, source: str = "Arduino-USB") -> str:
 		with status_lock:
 			b = lamp_status.get("brightness")
 		response = f"OK BRIGHTNESS_DECREASED (brightness={b})"
-	elif cmd_upper in ("RESTART", "RESET", "RESTART_SERVICE", "REBOOT", "R"):
+	elif cmd_upper in ("SYSTEM_REBOOT", "SYS_REBOOT", "REBOOT_SYSTEM", "REBOOT_ROCK", "ROCK_REBOOT", "REBOOT"):
+		action_system_reboot()
+		response = "OK REBOOT"
+	elif cmd_upper in ("RESTART", "RESET", "RESTART_SERVICE", "R"):
 		action_restart_service()
 		response = "OK RESTART"
 	elif cmd_upper in ("STATUS", "UPDATE", "GET_STATUS", "?"):
@@ -341,7 +363,9 @@ def process_serial_command(cmd: str, source: str = "Arduino-USB") -> str:
 					action_increase_brightness()
 				elif act in ("DOWN", "DECREASE_BRIGHTNESS", "BRIGHTNESS_DOWN"):
 					action_decrease_brightness()
-				elif act in ("RESTART", "RESET", "REBOOT"):
+				elif act in ("REBOOT", "SYSTEM_REBOOT", "SYS_REBOOT"):
+					action_system_reboot()
+				elif act in ("RESTART", "RESET"):
 					action_restart_service()
 			response = "OK JSON processed"
 		except Exception as e:
@@ -646,6 +670,21 @@ async def restart_service_get(form_restart: int = Query(None), target: str = Que
 		time.sleep(0.3)
 		return RedirectResponse(url="/", status_code=302)
 	return {"status": "ok", "message": f"Service restart triggered ({target})"}
+
+
+@app.post("/reboot")
+async def reboot_system():
+	action_system_reboot()
+	return {"status": "ok", "message": "System reboot triggered (sudo systemctl reboot)"}
+
+
+@app.get("/reboot")
+async def reboot_system_get(form_reboot: int = Query(None)):
+	action_system_reboot()
+	if form_reboot == 1:
+		time.sleep(0.3)
+		return RedirectResponse(url="/", status_code=302)
+	return {"status": "ok", "message": "System reboot triggered (sudo systemctl reboot)"}
 
 
 # Serial Management Endpoints

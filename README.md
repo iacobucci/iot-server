@@ -18,6 +18,7 @@ Commands sent by the Arduino (or typed into the monitor):
 | `BRIGHTNESS_UP` / `+` | Increase brightness | `{"brightness": +51}` |
 | `BRIGHTNESS_DOWN` / `-` | Decrease brightness | `{"brightness": -51}` |
 | `RESTART` / `RESET` / `r` | Restart bulb service (Zigbee2MQTT) | Publishes restart request to `zigbee2mqtt/bridge/request/restart` |
+| `REBOOT` / `SYSTEM_REBOOT` | Reboot Rock 3C board | Executes `sudo systemctl reboot` |
 | `STATUS` / `?` | Request current status | Replies with `STATUS state=... brightness=...` |
 | `ON` / `OFF` | Explicit power on / off | `{"state": "ON"/"OFF"}` |
 | `BRIGHTNESS <0.0-1.0>` | Set specific brightness | `{"brightness": value}` |
@@ -65,6 +66,8 @@ The HTTP server remains fully active for external devices, web dashboard, and au
 - `GET /power?form_toggle=1`: Toggle power (for simple web links/buttons)
 - `POST /restart`: Restart service (body `{"target": "zigbee"}`)
 - `GET /restart?form_restart=1`: Trigger service restart and redirect to `/`
+- `POST /reboot`: Reboot Rock 3C board (`sudo systemctl reboot`)
+- `GET /reboot?form_reboot=1`: Trigger reboot and redirect to `/`
 - `GET /serial/status`: Returns USB connection and monitor bridge status
 - `POST /serial/command`: Send a raw signal command via HTTP (`{"command": "POWER"}`)
 
