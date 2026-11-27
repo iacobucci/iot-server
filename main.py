@@ -385,7 +385,9 @@ def broadcast_to_virtual_monitor(message: str):
 	global virtual_monitor_master_fd
 	if virtual_monitor_master_fd is not None:
 		try:
-			os.write(virtual_monitor_master_fd, message.encode())
+			_, w, _ = select.select([], [virtual_monitor_master_fd], [], 0)
+			if w:
+				os.write(virtual_monitor_master_fd, message.encode())
 		except Exception:
 			pass
 
@@ -401,6 +403,7 @@ def virtual_monitor_worker():
 		import termios
 
 		master_fd, slave_fd = pty.openpty()
+		os.set_blocking(master_fd, False)
 		slave_name = os.ttyname(slave_fd)
 		virtual_monitor_master_fd = master_fd
 
