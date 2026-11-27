@@ -17,7 +17,7 @@ Commands sent by the Arduino (or typed into the monitor):
 | `POWER` / `TOGGLE` / `p` | Toggle lamp on/off | `{"state": "ON"/"OFF"}` |
 | `BRIGHTNESS_UP` / `+` | Increase brightness | `{"brightness": +51}` |
 | `BRIGHTNESS_DOWN` / `-` | Decrease brightness | `{"brightness": -51}` |
-| `RESTART` / `RESET` / `r` | Restart bulb service (Zigbee2MQTT) | Publishes restart request to `zigbee2mqtt/bridge/request/restart` |
+| `RESTART` / `RESET` / `r` | Restart bulb service (Zigbee2MQTT) | Restarts zigbee2mqtt Docker container and publishes restart request |
 | `REBOOT` / `SYSTEM_REBOOT` | Reboot Rock 3C board | Executes `sudo systemctl reboot` |
 | `STATUS` / `?` | Request current status | Replies with `STATUS state=... brightness=...` |
 | `ON` / `OFF` | Explicit power on / off | `{"state": "ON"/"OFF"}` |
@@ -53,7 +53,7 @@ You can monitor the serial communication and send test signals using PlatformIO 
 | `MQTT_PORT` | `1883` | MQTT broker port |
 | `MQTT_TOPIC_RESTART` | `zigbee2mqtt/bridge/request/restart` | MQTT restart topic for Zigbee2MQTT |
 | `SERVICE_RESTART_TARGET` | `zigbee` | Target service to restart (`zigbee`, `iot-server`, `all`) |
-| `SERVICE_RESTART_METHOD` | `auto` | Restart method (`auto`, `docker`, `all`) |
+| `SERVICE_RESTART_METHOD` | `all` | Restart method (`all`, `docker`, `mqtt`, `auto`) |
 
 ## HTTP API
 

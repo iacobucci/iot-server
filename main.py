@@ -31,7 +31,7 @@ TOPIC_RESTART = os.getenv("MQTT_TOPIC_RESTART", "zigbee2mqtt/bridge/request/rest
 
 # Service restart options
 SERVICE_RESTART_TARGET = os.getenv("SERVICE_RESTART_TARGET", "zigbee")
-SERVICE_RESTART_METHOD = os.getenv("SERVICE_RESTART_METHOD", "auto")
+SERVICE_RESTART_METHOD = os.getenv("SERVICE_RESTART_METHOD", "all")
 
 # Serial / USB configuration
 SERIAL_PORT = os.getenv("SERIAL_PORT", "/dev/ttyACM0")
@@ -252,34 +252,38 @@ def action_restart_service(target: Optional[str] = None):
 	print(f"[Service] Restart triggered for target '{target}'...", flush=True)
 	broadcast_to_virtual_monitor(f"[SERVICE] Restarting service ({target})...\r\n")
 
-	restarted = False
 	if target in ("zigbee", "all"):
-		# 1. Native Zigbee2MQTT restart via MQTT bridge request
-		try:
-			publish_mqtt("", topic=TOPIC_RESTART)
-			restarted = True
-			print(f"[Service] Sent MQTT restart command to {TOPIC_RESTART}", flush=True)
-		except Exception as e:
-			print(f"[Service] MQTT restart error: {e}", flush=True)
-
-		# 2. Docker restart fallback if MQTT failed or if docker method is explicitly set
 		restart_method = SERVICE_RESTART_METHOD.lower()
-		if restart_method in ("docker", "all") or (restart_method == "auto" and not restarted):
-			import subprocess
+		# 1. Native Zigbee2MQTT restart via MQTT bridge request
+		if restart_method in ("mqtt", "all", "auto"):
 			try:
-				res = subprocess.run(
-					["docker", "restart", "zigbee2mqtt"],
-					capture_output=True,
-					text=True,
-					timeout=15,
-				)
-				if res.returncode == 0:
-					print("[Service] Restarted zigbee2mqtt container via docker", flush=True)
-					restarted = True
-				else:
-					print(f"[Service] docker restart notice: {res.stderr.strip()}", flush=True)
+				publish_mqtt("", topic=TOPIC_RESTART)
+				print(f"[Service] Sent MQTT restart command to {TOPIC_RESTART}", flush=True)
 			except Exception as e:
-				print(f"[Service] docker restart error: {e}", flush=True)
+				print(f"[Service] MQTT restart error: {e}", flush=True)
+
+		# 2. Restart zigbee2mqtt Docker container asynchronously
+		if restart_method in ("docker", "all", "auto"):
+			def _restart_docker():
+				import subprocess
+				try:
+					print("[Service] Restarting zigbee2mqtt container via docker...", flush=True)
+					broadcast_to_virtual_monitor("[SERVICE] Restarting zigbee2mqtt container via docker...\r\n")
+					res = subprocess.run(
+						["docker", "restart", "zigbee2mqtt"],
+						capture_output=True,
+						text=True,
+						timeout=30,
+					)
+					if res.returncode == 0:
+						print("[Service] Restarted zigbee2mqtt container via docker", flush=True)
+						broadcast_to_virtual_monitor("[SERVICE] Restarted zigbee2mqtt container successfully\r\n")
+					else:
+						print(f"[Service] docker restart notice: {res.stderr.strip()}", flush=True)
+				except Exception as e:
+					print(f"[Service] docker restart error: {e}", flush=True)
+
+			Thread(target=_restart_docker, daemon=True, name="Docker-Restart").start()
 
 	if target in ("iot-server", "all"):
 		print("[Service] Scheduling restart of iot-server process...", flush=True)
